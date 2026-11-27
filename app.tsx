@@ -5,10 +5,14 @@ import {
   definePluginApp,
   experimental_InfoSection as InfoSection,
   experimental_THREAD_INFO_SECTION_GROUPS as SECTION_GROUPS,
+  useRealtime,
   useRpc,
   type ExperimentalThreadInfoProps,
 } from "@get-bb/plugin-sdk/app";
 import type { InstructionsSnapshot, rpcContract } from "./server";
+
+// Same value as INSTRUCTIONS_CHANGED in server.ts (the app bundle cannot import server code).
+const INSTRUCTIONS_CHANGED = "instructions-changed";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 
@@ -20,7 +24,7 @@ const RU = {
   copy: "Копировать",
   copied: "Скопировано",
   loading: "Загрузка…",
-  none: "Не записана: тред начат до включения записи или запись выключена в настройках «Функции VK».",
+  none: "Пока нет: текст появится, когда агент треда запустится. У тредов, начатых до включения записи или при выключенной записи («Функции VK»), его не будет.",
   unavailable: "Ядро BB без функции thread-instructions: точный текст недоступен.",
 };
 const EN: typeof RU = {
@@ -31,7 +35,7 @@ const EN: typeof RU = {
   copy: "Copy",
   copied: "Copied",
   loading: "Loading…",
-  none: "Not recorded: the thread started before recording was on, or it is off in VK features settings.",
+  none: "Not yet: the text appears when the thread's agent starts. Threads started before recording was on, or with it off in VK features, have none.",
   unavailable: "This BB core has no thread-instructions feature: the exact text is unavailable.",
 };
 const t = typeof navigator !== "undefined" && navigator.language.toLowerCase().startsWith("ru") ? RU : EN;
@@ -77,6 +81,10 @@ function ThreadInstructionsSection({ threadId }: ExperimentalThreadInfoProps) {
   const rpc = useRpc<typeof rpcContract>();
   const [result, setResult] = useState<Result | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [version, setVersion] = useState(0);
+  useRealtime(INSTRUCTIONS_CHANGED, (payload) => {
+    if ((payload as { threadId?: unknown } | null)?.threadId === threadId) setVersion((v) => v + 1);
+  });
   useEffect(() => {
     rpc.call("instructions_get", { threadId }).then(
       (next) => {
@@ -85,7 +93,7 @@ function ThreadInstructionsSection({ threadId }: ExperimentalThreadInfoProps) {
       },
       (cause: unknown) => setError(cause instanceof Error ? cause.message : String(cause)),
     );
-  }, [rpc, threadId]);
+  }, [rpc, threadId, version]);
 
   const count = (result?.start ? 1 : 0) + (result?.latest ? 1 : 0);
   return (

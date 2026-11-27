@@ -29,8 +29,17 @@ type VkThreadInstructionsReader = (
   threadId: string,
 ) => Promise<{ start: InstructionsSnapshot | null; latest: InstructionsSnapshot | null } | null>;
 
+/** Realtime channel app.tsx listens on; the payload is `{ threadId }`. */
+export const INSTRUCTIONS_CHANGED = "instructions-changed";
+
 export default async function plugin(bb: BbPluginApi) {
   const threads = bb.sdk.threads as { experimental_vkThreadInstructions?: VkThreadInstructionsReader };
+
+  // A turn starts right after core records the instructions; an open Info tab reloads then.
+  const signal = ({ thread }: { thread: { id: string } }) =>
+    bb.realtime.publish(INSTRUCTIONS_CHANGED, { threadId: thread.id });
+  bb.events.on("thread.active", signal);
+  bb.events.on("thread.idle", signal);
 
   bb.rpc.register(rpcContract, {
     async instructions_get({ threadId }) {
