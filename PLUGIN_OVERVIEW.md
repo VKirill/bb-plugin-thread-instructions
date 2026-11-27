@@ -1,21 +1,11 @@
-Keep a todo list beside the work it belongs to, in the sidebar and in
-your agent threads.
+See what BB actually told the agent of a thread.
 
 ## What you get
 
-- An **Example todos** page in the left sidebar that adds, completes, and
-  removes todos.
-- A `bb thread-instructions` command that does the same from a terminal.
-- Live updates, so a change made in one place reaches every open page at once.
+- A collapsible **System instructions** section on every thread's Info tab.
+- The exact text BB core sent when the agent session started, and the newer text if a resumed session received a changed one.
+- Provider, model, time and length for each text, with a Copy button.
 
 ## How it works
 
-The todos live in this plugin's own storage on the BB server, one list per
-installation. Nothing leaves the machine, and the plugin needs no account, API
-key, or external service.
-
-## For agents
-
-The bundled skill tells an agent to read the list with `bb thread-instructions list`, add
-one todo at a time with `bb thread-instructions add`, and close finished work with
-`bb thread-instructions done`.
+BB core assembles a thread's instructions from plugin instructions, `<dataDir>/AGENTS.md` and the workspace `.bb/AGENTS.md`. A core with the VK `thread-instructions` feature records the text it sends; the plugin reads it with `bb.sdk.threads.experimental_vkThreadInstructions`. On a core without the feature the section says the text is unavailable. Nothing leaves the BB server.
