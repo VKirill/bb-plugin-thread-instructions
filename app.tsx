@@ -1,6 +1,6 @@
 // Thread Instructions — a collapsible section on the thread Info tab with the exact
 // system instructions BB core sent to the thread's agent.
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   definePluginApp,
   experimental_InfoSection as InfoSection,
@@ -19,7 +19,6 @@ const RU = {
   chars: "симв.",
   copy: "Копировать",
   copied: "Скопировано",
-  refresh: "Обновить",
   loading: "Загрузка…",
   none: "Не записана: тред начат до включения записи или запись выключена в настройках «Функции VK».",
   unavailable: "Ядро BB без функции thread-instructions: точный текст недоступен.",
@@ -31,7 +30,6 @@ const EN: typeof RU = {
   chars: "chars",
   copy: "Copy",
   copied: "Copied",
-  refresh: "Refresh",
   loading: "Loading…",
   none: "Not recorded: the thread started before recording was on, or it is off in VK features settings.",
   unavailable: "This BB core has no thread-instructions feature: the exact text is unavailable.",
@@ -50,12 +48,14 @@ function Snapshot({ label, snapshot }: { label: string; snapshot: InstructionsSn
   };
   return (
     <details className="group rounded-md border border-border">
-      <summary className="flex cursor-pointer items-center gap-2 px-3 py-2 text-xs text-muted-foreground">
-        <Icon name="ChevronRight" className="size-3.5 shrink-0 transition-transform group-open:rotate-90" />
-        <span className="font-medium text-foreground">{label}</span>
-        <span className="min-w-0 truncate">
-          {snapshot.providerId} · {snapshot.model} · {new Date(snapshot.capturedAt).toLocaleString()} ·{" "}
-          {snapshot.text.length.toLocaleString()} {t.chars}
+      <summary className="flex cursor-pointer list-none items-start gap-2 px-3 py-2 text-xs [&::-webkit-details-marker]:hidden">
+        <Icon name="ChevronRight" className="mt-0.5 size-3.5 shrink-0 text-muted-foreground transition-transform group-open:rotate-90" />
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="font-medium text-foreground">{label}</span>
+          <span className="break-words text-[11px] text-muted-foreground">
+            {snapshot.providerId} · {snapshot.model} · {new Date(snapshot.capturedAt).toLocaleString()} ·{" "}
+            {snapshot.text.length.toLocaleString()} {t.chars}
+          </span>
         </span>
       </summary>
       <div className="border-t border-border">
@@ -77,7 +77,7 @@ function ThreadInstructionsSection({ threadId }: ExperimentalThreadInfoProps) {
   const rpc = useRpc<typeof rpcContract>();
   const [result, setResult] = useState<Result | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const load = useCallback(() => {
+  useEffect(() => {
     rpc.call("instructions_get", { threadId }).then(
       (next) => {
         setResult(next);
@@ -86,18 +86,12 @@ function ThreadInstructionsSection({ threadId }: ExperimentalThreadInfoProps) {
       (cause: unknown) => setError(cause instanceof Error ? cause.message : String(cause)),
     );
   }, [rpc, threadId]);
-  useEffect(load, [load]);
 
   const count = (result?.start ? 1 : 0) + (result?.latest ? 1 : 0);
   return (
     <InfoSection
       label={t.title}
       {...(count > 0 ? { count } : {})}
-      trailing={
-        <Button variant="ghost" size="icon" className="size-6" aria-label={t.refresh} onClick={load}>
-          <Icon name="RefreshCw" className="size-3.5" />
-        </Button>
-      }
     >
       <div className="flex flex-col gap-2">
         {error !== null ? (
