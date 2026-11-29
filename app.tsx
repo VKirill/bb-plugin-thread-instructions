@@ -10,6 +10,7 @@ import {
   type ExperimentalThreadInfoProps,
 } from "@get-bb/plugin-sdk/app";
 import type { InstructionsSnapshot, rpcContract } from "./server";
+import type { PiStart } from "./lib/pi-start";
 
 // Same value as INSTRUCTIONS_CHANGED in server.ts (the app bundle cannot import server code).
 const INSTRUCTIONS_CHANGED = "instructions-changed";
@@ -18,7 +19,12 @@ import { Icon } from "@/components/ui/icon";
 
 const RU = {
   title: "Системная инструкция",
-  start: "При старте сессии",
+  start: "Инструкция от BB при старте сессии",
+  pi: "Что записал Pi в начале чата",
+  scope: "Тексты разделов и отдельно — определения инструментов. Это запись Pi, не сетевой запрос и не число токенов. Инструкция BB уже может входить в раздел addendum — не прибавляйте её повторно.",
+  missing: "Стартовая системная запись Pi недоступна. Состав не восстановлен по предположениям.",
+  sections: "Текст разделов", definitions: "Определения инструментов", content: "Текст вне разделов",
+  sectionNames: { preamble: "Роль агента", tools: "Краткое описание инструментов", rules: "Правила работы", docs: "Справка Pi", addendum: "Дополнение BB", project_context: "Правила проекта", skills: "Каталог навыков", cwd: "Рабочая папка" } as Record<string, string>,
   latest: "После возобновления (текст изменился)",
   chars: "симв.",
   copy: "Копировать",
@@ -29,7 +35,12 @@ const RU = {
 };
 const EN: typeof RU = {
   title: "System instructions",
-  start: "At session start",
+  start: "BB instructions at session start",
+  pi: "What Pi recorded at the start of the thread",
+  scope: "Section texts and, separately, tool definitions. This is Pi’s record, not a wire request or a token count. The BB instructions may already appear in addendum; do not add them twice.",
+  missing: "Pi’s initial system record is unavailable. Its contents have not been inferred.",
+  sections: "Section text", definitions: "Tool definitions", content: "Text outside sections",
+  sectionNames: { preamble: "Agent role", tools: "Tool overview", rules: "Working rules", docs: "Pi documentation", addendum: "BB addendum", project_context: "Project instructions", skills: "Skill catalog", cwd: "Working directory" },
   latest: "After resume (text changed)",
   chars: "chars",
   copy: "Copy",
@@ -77,6 +88,35 @@ function Snapshot({ label, snapshot }: { label: string; snapshot: InstructionsSn
   );
 }
 
+function PiRecord({ threadId, version }: { threadId: string; version: number }) {
+  const rpc = useRpc<typeof rpcContract>();
+  const [open, setOpen] = useState(false);
+  const [data, setData] = useState<PiStart | null | undefined>();
+  const [error, setError] = useState("");
+  useEffect(() => {
+    if (!open || data) return;
+    let current = true;
+    rpc.call("pi_start_get", { threadId }).then(v => { if (current) { setData(v); setError(""); } },
+      (e: unknown) => { if (current) setError(String(e)); });
+    return () => { current = false; };
+  }, [open, data, rpc, threadId, version]);
+  const parts = Object.entries(data?.sections ?? {});
+  if (data?.content) parts.push(["", data.content]);
+  return <details className="rounded-md border border-border p-2 text-xs" onToggle={e => setOpen(e.currentTarget.open)}>
+    <summary className="cursor-pointer font-medium">{t.pi}</summary>
+    {open && (data ? <div className="mt-2 flex flex-col gap-2">
+      <p className="text-muted-foreground">{t.scope}</p>
+      <strong>{t.sections}: {parts.reduce((n, [, v]) => n + v.length, 0).toLocaleString()} {t.chars}</strong>
+      {parts.map(([k, v]) => <details key={k}><summary className="cursor-pointer">{k ? t.sectionNames[k] ?? k : t.content} · {v.length.toLocaleString()} {t.chars}</summary>
+        <pre className="max-h-80 overflow-auto whitespace-pre-wrap break-words">{v}</pre></details>)}
+      <details><summary className="cursor-pointer">{t.definitions}: {data.tools.length}</summary>
+        {data.tools.map((tool, i) => <details key={i}><summary className="cursor-pointer">{tool.name}</summary>
+          <pre className="max-h-80 overflow-auto whitespace-pre-wrap break-words">{tool.definition}</pre></details>)}
+      </details>
+    </div> : <p>{error || (data === null ? t.missing : t.loading)}</p>)}
+  </details>;
+}
+
 function ThreadInstructionsSection({ threadId }: ExperimentalThreadInfoProps) {
   const rpc = useRpc<typeof rpcContract>();
   const [result, setResult] = useState<Result | null>(null);
@@ -86,13 +126,16 @@ function ThreadInstructionsSection({ threadId }: ExperimentalThreadInfoProps) {
     if ((payload as { threadId?: unknown } | null)?.threadId === threadId) setVersion((v) => v + 1);
   });
   useEffect(() => {
+    let current = true;
     rpc.call("instructions_get", { threadId }).then(
       (next) => {
+        if (!current) return;
         setResult(next);
         setError(null);
       },
-      (cause: unknown) => setError(cause instanceof Error ? cause.message : String(cause)),
+      (cause: unknown) => { if (current) setError(cause instanceof Error ? cause.message : String(cause)); },
     );
+    return () => { current = false; };
   }, [rpc, threadId, version]);
 
   const count = (result?.start ? 1 : 0) + (result?.latest ? 1 : 0);
@@ -113,6 +156,7 @@ function ThreadInstructionsSection({ threadId }: ExperimentalThreadInfoProps) {
         ) : (
           <>
             {result.start && <Snapshot label={t.start} snapshot={result.start} />}
+            {result.start?.providerId === "pi" && <PiRecord threadId={threadId} version={version} />}
             {result.latest && <Snapshot label={t.latest} snapshot={result.latest} />}
           </>
         )}
@@ -126,6 +170,6 @@ export default definePluginApp((app) => {
     id: "thread-instructions",
     group: SECTION_GROUPS.storage,
     order: 50,
-    component: ThreadInstructionsSection,
+    component: props => <ThreadInstructionsSection key={props.threadId} {...props} />,
   });
 });

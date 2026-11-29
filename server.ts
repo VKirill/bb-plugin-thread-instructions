@@ -3,6 +3,9 @@
 // (bb.sdk.threads.experimental_vkThreadInstructions); without it the app says so.
 import { defineRpcContract, type BbPluginApi } from "@get-bb/plugin-sdk";
 import { z } from "zod";
+import { firstPiStart, piStartSchema } from "./lib/pi-start";
+
+const threadInput = z.object({ threadId: z.string().min(1).max(200) });
 
 const snapshotSchema = z.object({
   text: z.string(),
@@ -13,8 +16,9 @@ const snapshotSchema = z.object({
 export type InstructionsSnapshot = z.infer<typeof snapshotSchema>;
 
 export const rpcContract = defineRpcContract({
+  pi_start_get: { input: threadInput, output: piStartSchema.nullable() },
   instructions_get: {
-    input: z.object({ threadId: z.string().min(1).max(200) }),
+    input: threadInput,
     output: z.object({
       /** False when this BB core has no `thread-instructions` feature. */
       available: z.boolean(),
@@ -42,6 +46,12 @@ export default async function plugin(bb: BbPluginApi) {
   bb.events.on("thread.idle", signal);
 
   bb.rpc.register(rpcContract, {
+    async pi_start_get({ threadId }) {
+      const record = await threads.experimental_vkThreadInstructions?.(threadId);
+      if (record?.start?.providerId !== "pi") return null;
+      return firstPiStart(await bb.sdk.threads.events.list({ threadId, order: "asc", limit: "8",
+        types: ["provider/unhandled", "item/started", "turn/completed"] }));
+    },
     async instructions_get({ threadId }) {
       const read = threads.experimental_vkThreadInstructions;
       if (typeof read !== "function") return { available: false, start: null, latest: null };

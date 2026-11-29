@@ -4,7 +4,8 @@ See what BB actually told the agent of a thread.
 
 - A collapsible **System instructions** section on every thread's Info tab.
 - The exact text BB core sent when the agent session started, and the newer text if a resumed session received a changed one.
-- Provider, model, time and length for each text, with a Copy button.
+- Provider, model, time and length for each BB text, with a Copy button.
+- On Pi threads: the recorded initial system sections with lengths and separate tool definitions, loaded when expanded. This is not a network payload capture.
 
 ## How it works
 
