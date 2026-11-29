@@ -19,11 +19,13 @@ import { Icon } from "@/components/ui/icon";
 
 const RU = {
   title: "Системная инструкция",
-  start: "Инструкция от BB при старте сессии",
-  pi: "Что записал Pi в начале чата",
-  scope: "Тексты разделов и отдельно — определения инструментов. Это запись Pi, не сетевой запрос и не число токенов. Инструкция BB уже может входить в раздел addendum — не прибавляйте её повторно.",
+  start: "Инструкция от BB",
+  pi: "Стартовый контекст Pi",
+  piHint: "Разделы инструкции и доступные инструменты",
+  scope: "Символы в записи Pi, не токены и не размер сетевого запроса. Дополнение BB уже учтено, если оно есть в записи.",
+  breakdown: "Разделы по объёму",
   missing: "Стартовая системная запись Pi недоступна. Состав не восстановлен по предположениям.",
-  sections: "Текст разделов", definitions: "Определения инструментов", content: "Текст вне разделов",
+  sections: "Объём текста", definitions: "Инструменты", content: "Текст вне разделов",
   sectionNames: { preamble: "Роль агента", tools: "Краткое описание инструментов", rules: "Правила работы", docs: "Справка Pi", addendum: "Дополнение BB", project_context: "Правила проекта", skills: "Каталог навыков", cwd: "Рабочая папка" } as Record<string, string>,
   latest: "После возобновления (текст изменился)",
   chars: "симв.",
@@ -35,11 +37,13 @@ const RU = {
 };
 const EN: typeof RU = {
   title: "System instructions",
-  start: "BB instructions at session start",
-  pi: "What Pi recorded at the start of the thread",
-  scope: "Section texts and, separately, tool definitions. This is Pi’s record, not a wire request or a token count. The BB instructions may already appear in addendum; do not add them twice.",
+  start: "Instructions from BB",
+  pi: "Pi startup context",
+  piHint: "Prompt sections and available tools",
+  scope: "Characters in Pi’s record, not tokens or wire size. The BB addendum is already counted when present.",
+  breakdown: "Sections by size",
   missing: "Pi’s initial system record is unavailable. Its contents have not been inferred.",
-  sections: "Section text", definitions: "Tool definitions", content: "Text outside sections",
+  sections: "Text size", definitions: "Tools", content: "Text outside sections",
   sectionNames: { preamble: "Agent role", tools: "Tool overview", rules: "Working rules", docs: "Pi documentation", addendum: "BB addendum", project_context: "Project instructions", skills: "Skill catalog", cwd: "Working directory" },
   latest: "After resume (text changed)",
   chars: "chars",
@@ -53,6 +57,21 @@ const t = typeof navigator !== "undefined" && navigator.language.toLowerCase().s
 
 type Result = { available: boolean; start: InstructionsSnapshot | null; latest: InstructionsSnapshot | null };
 
+const row = "flex w-full min-w-0 cursor-pointer list-none items-center gap-2 rounded px-3 py-2 text-left text-xs hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden";
+const code = "max-h-80 min-w-0 overflow-auto whitespace-pre-wrap [overflow-wrap:anywhere] rounded bg-muted/50 px-3 py-2 font-mono text-xs leading-relaxed text-foreground";
+
+function RowHeading({ icon, title, hint, value }: { icon: string; title: string; hint: string; value?: string }) {
+  return <summary className={`${row} [&>svg:last-child]:transition-transform [[open]>&>svg:last-child]:rotate-90`}>
+    <Icon name={icon} className="size-4 shrink-0 text-muted-foreground" />
+    <span className="min-w-0 flex-1">
+      <span className="block text-sm font-medium text-foreground">{title}</span>
+      <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">{hint}</span>
+    </span>
+    {value && <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{value}</span>}
+    <Icon name="ChevronRight" className="size-3.5 shrink-0 text-muted-foreground" />
+  </summary>;
+}
+
 function Snapshot({ label, snapshot }: { label: string; snapshot: InstructionsSnapshot }) {
   const [copied, setCopied] = useState(false);
   const copy = () => {
@@ -62,17 +81,8 @@ function Snapshot({ label, snapshot }: { label: string; snapshot: InstructionsSn
     });
   };
   return (
-    <details className="group rounded-md border border-border">
-      <summary className="flex cursor-pointer list-none items-start gap-2 px-3 py-2 text-xs [&::-webkit-details-marker]:hidden">
-        <Icon name="ChevronRight" className="mt-0.5 size-3.5 shrink-0 text-muted-foreground transition-transform group-open:rotate-90" />
-        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="font-medium text-foreground">{label}</span>
-          <span className="break-words text-[11px] text-muted-foreground">
-            {snapshot.providerId} · {snapshot.model} · {new Date(snapshot.capturedAt).toLocaleString()} ·{" "}
-            {snapshot.text.length.toLocaleString()} {t.chars}
-          </span>
-        </span>
-      </summary>
+    <details>
+      <RowHeading icon="FileText" title={label} hint={`${snapshot.providerId} · ${snapshot.model} · ${new Date(snapshot.capturedAt).toLocaleString()}`} value={`${snapshot.text.length.toLocaleString()} ${t.chars}`} />
       <div className="border-t border-border">
         <div className="flex justify-end px-2 pt-2">
           <Button variant="ghost" size="sm" className="h-7 gap-1.5 text-xs" onClick={copy}>
@@ -80,7 +90,7 @@ function Snapshot({ label, snapshot }: { label: string; snapshot: InstructionsSn
             {copied ? t.copied : t.copy}
           </Button>
         </div>
-        <pre className="max-h-[28rem] overflow-auto whitespace-pre-wrap break-words px-3 pb-3 font-mono text-[11px] leading-relaxed text-foreground">
+        <pre className={`${code} mx-2 mb-2`}>
           {snapshot.text}
         </pre>
       </div>
@@ -102,18 +112,35 @@ function PiRecord({ threadId, version }: { threadId: string; version: number }) 
   }, [open, data, rpc, threadId, version]);
   const parts = Object.entries(data?.sections ?? {});
   if (data?.content) parts.push(["", data.content]);
-  return <details className="rounded-md border border-border p-2 text-xs" onToggle={e => setOpen(e.currentTarget.open)}>
-    <summary className="cursor-pointer font-medium">{t.pi}</summary>
-    {open && (data ? <div className="mt-2 flex flex-col gap-2">
-      <p className="text-muted-foreground">{t.scope}</p>
-      <strong>{t.sections}: {parts.reduce((n, [, v]) => n + v.length, 0).toLocaleString()} {t.chars}</strong>
-      {parts.map(([k, v]) => <details key={k}><summary className="cursor-pointer">{k ? t.sectionNames[k] ?? k : t.content} · {v.length.toLocaleString()} {t.chars}</summary>
-        <pre className="max-h-80 overflow-auto whitespace-pre-wrap break-words">{v}</pre></details>)}
-      <details><summary className="cursor-pointer">{t.definitions}: {data.tools.length}</summary>
-        {data.tools.map((tool, i) => <details key={i}><summary className="cursor-pointer">{tool.name}</summary>
-          <pre className="max-h-80 overflow-auto whitespace-pre-wrap break-words">{tool.definition}</pre></details>)}
+  parts.sort((a, b) => b[1].length - a[1].length);
+  const total = parts.reduce((sum, [, text]) => sum + text.length, 0);
+  return <details onToggle={e => { if (e.target === e.currentTarget) setOpen(e.currentTarget.open); }}>
+    <RowHeading icon="Layers" title={t.pi} hint={t.piHint} />
+    {open && (data ? <div className="min-w-0 border-t border-border px-3 pb-3 text-xs">
+      <div className="py-3">
+        <p className="text-muted-foreground">{t.sections}</p>
+        <p className="mt-1 text-2xl font-semibold leading-none tracking-tight tabular-nums">{total.toLocaleString()} <span className="text-xs font-normal tracking-normal text-muted-foreground">{t.chars}</span></p>
+      </div>
+      <div className="flex items-baseline justify-between border-b border-border pb-1.5 font-medium">{t.breakdown}<span className="tabular-nums text-muted-foreground">{parts.length}</span></div>
+      <div className="divide-y divide-border">
+        {parts.map(([k, v]) => <details key={k} className="group/part">
+          <summary className={`${row} px-0`}>
+            <Icon name="ChevronRight" className="size-3 shrink-0 text-muted-foreground group-open/part:rotate-90" />
+            <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{k ? t.sectionNames[k] ?? k : t.content}</span>
+            <span aria-hidden="true" className="h-1 w-10 shrink-0 overflow-hidden rounded-full bg-muted"><span className="block h-full rounded-full bg-foreground/60" style={{ width: `${total ? v.length / total * 100 : 0}%` }} /></span>
+            <span className="min-w-[6ch] shrink-0 text-right tabular-nums">{v.length.toLocaleString()}</span>
+          </summary>
+          <pre className={code}>{v}</pre>
+        </details>)}
+      </div>
+      <details className="mt-2 border-t border-border pt-1">
+        <summary className={`${row} px-0 font-medium`}><Icon name="Wrench" className="size-3.5 shrink-0 text-muted-foreground" />{t.definitions}<span className="ml-auto tabular-nums text-muted-foreground">{data.tools.length}</span></summary>
+        {data.tools.map((tool, i) => <details className="ml-2 border-l border-border pl-2" key={i}>
+          <summary className="cursor-pointer py-1.5 font-mono text-xs [overflow-wrap:anywhere]">{tool.name}</summary>
+          <pre className={code}>{tool.definition}</pre></details>)}
       </details>
-    </div> : <p>{error || (data === null ? t.missing : t.loading)}</p>)}
+      <p className="mt-2 max-w-prose text-xs leading-relaxed text-muted-foreground">{t.scope}</p>
+    </div> : <p className="px-3 pb-3 text-xs text-muted-foreground">{error || (data === null ? t.missing : t.loading)}</p>)}
   </details>;
 }
 
@@ -154,11 +181,11 @@ function ThreadInstructionsSection({ threadId }: ExperimentalThreadInfoProps) {
         ) : count === 0 ? (
           <p className="text-xs text-muted-foreground">{t.none}</p>
         ) : (
-          <>
-            {result.start && <Snapshot label={t.start} snapshot={result.start} />}
+          <div className="min-w-0 divide-y divide-border rounded-md border border-border">
             {result.start?.providerId === "pi" && <PiRecord threadId={threadId} version={version} />}
+            {result.start && <Snapshot label={t.start} snapshot={result.start} />}
             {result.latest && <Snapshot label={t.latest} snapshot={result.latest} />}
-          </>
+          </div>
         )}
       </div>
     </InfoSection>

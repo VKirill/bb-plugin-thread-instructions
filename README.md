@@ -5,7 +5,7 @@ Collapsible section on the thread Info tab that shows the exact system instructi
 - **At session start** — the text sent with the latest `thread.start`.
 - **After resume (text changed)** — shown only when a later turn carried a different text (a resumed session gets the turn's text).
 
-On Pi threads with a BB start snapshot, expand **What Pi recorded at the start of the thread** to inspect the first system message recorded in BB's event log. Each named section has its original text and length; tool declarations are listed separately with their full schemas. The total sums recorded text only (UTF-16 code units), not JSON overhead, tokens, user messages, or a provider's final wire payload. The BB instructions may already appear inside `addendum`. Missing or unsupported start records are not reconstructed. No extra recording or model call is necessary.
+On Pi threads with a BB start snapshot, expand **Pi startup context** to inspect the first system message recorded in BB's event log. Sections are ordered by size; each row shows its character count and share of the total and expands to the original text; tool declarations are listed separately with their full schemas. The total sums recorded text only (UTF-16 code units), not JSON overhead, tokens, user messages, or a provider's final wire payload. The BB instructions may already appear inside `addendum`. Missing or unsupported start records are not reconstructed. No extra recording or model call is necessary.
 
 Each BB snapshot shows provider, model, time and length, and has a Copy button. Interface in Russian or English by the browser language.
 
