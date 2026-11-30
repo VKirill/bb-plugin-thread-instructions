@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { catalogSchema } from './claude-catalog.ts';
 
+import {recordedSchema} from './recorded.ts';
+
 export const nativeProvider = z.enum(['claude-code', 'pi', 'codex']);
 export type NativeProvider = z.infer<typeof nativeProvider>;
 const n = z.number().int().nonnegative();
@@ -8,7 +10,7 @@ export const meter = z.object({ input: n, read: n.nullable(), write: n.nullable(
 export type Meter = z.infer<typeof meter>;
 export const hostContract = { first_input: {
   input: z.object({ provider: nativeProvider, session: z.string().regex(/^(?:pi_)?[a-zA-Z0-9_-]{1,150}$/), startedAt: n }),
-  output: z.object({usage:meter.nullable(),catalog:catalogSchema.nullable()}).nullable(),
+  output: z.object({usage:meter.nullable(),catalog:catalogSchema.nullable(),recorded:recordedSchema.nullable()}).nullable(),
 } };
 const claude = z.object({ input_tokens: n, cache_read_input_tokens: n.optional(), cache_creation_input_tokens: n.optional() });
 const pi = z.object({ input: n, cacheRead: n, cacheWrite: n });

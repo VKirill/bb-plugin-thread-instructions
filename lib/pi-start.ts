@@ -1,9 +1,10 @@
 import { z } from "zod";
 
-export const piStartSchema = z.object({
-  sections: z.record(z.string(), z.string()),
+import {recordedSchema, toolList} from './recorded.ts';
+
+export const piStartSchema = recordedSchema.extend({
   content: z.string(),
-  tools: z.array(z.object({ name: z.string(), definition: z.string() })),
+  tools: toolList,
 });
 export type PiStart = z.infer<typeof piStartSchema>;
 

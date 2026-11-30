@@ -4,6 +4,7 @@ import { readdir } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
+import { codexStart } from './lib/codex-start';
 import { claudeCatalog } from './lib/claude-catalog';
 import { firstSample, hostContract } from './lib/start-meter';
 
@@ -35,14 +36,16 @@ export default experimental_defineHostEntry({ contract:hostContract, handlers:{
       try {
         const lines=createInterface({input:stream,crlfDelay:Infinity});
         const catalog=provider==='claude-code'?claudeCatalog(session):null;
+        const codex=provider==='codex'?codexStart(session):null;
         for await(const line of lines){
           if(!line.trim())continue;
           const record:unknown=JSON.parse(line);
           catalog?.accept(record);
+          codex?.accept(record);
           const usage=firstSample(provider,session,record);
-          if(usage!==undefined)return {usage,catalog:catalog?.value??null};
+          if(usage!==undefined)return {usage,catalog:catalog?.value??null,recorded:codex?.value??null};
         }
-        if(catalog?.value)return {usage:null,catalog:catalog.value};
+        if(catalog?.value || codex?.value)return {usage:null,catalog:catalog?.value??null,recorded:codex?.value??null};
       } finally {stream.destroy();}
     } catch { /* Missing, unreadable, truncated or unsupported session file. */ }
     return null;
