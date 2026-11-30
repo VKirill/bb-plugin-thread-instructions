@@ -9,7 +9,7 @@ import {
   useRpc,
   type ExperimentalThreadInfoProps,
 } from "@get-bb/plugin-sdk/app";
-import type { InstructionsSnapshot, rpcContract } from "./server";
+import type { InstructionsSnapshot, Startup, rpcContract } from "./server";
 import type { PiStart } from "./lib/pi-start";
 
 // Same value as INSTRUCTIONS_CHANGED in server.ts (the app bundle cannot import server code).
@@ -18,7 +18,8 @@ import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 
 const RU = {
-  title: "Системная инструкция",
+  title: "Стартовый контекст",
+  prompt: "Первый запрос к модели", token: "входных токенов", meterHint: "Контекст на входе, без токенов ответа", noMeter: "Точный объём первого запроса недоступен. Это не означает ноль.", userText: "Текст первого сообщения по записи BB, символов", fromCache: "Из кэша", toCache: "Записано в кэш", sample: "Отдельно: поле inputTokens из первого отчёта за ход. Это не замер первого запроса и может не включать кэш.", source: "По первой записи расхода в журнале модели. Кэш уже учтён в общем числе.",
   start: "Инструкция от BB",
   pi: "Стартовый контекст Pi",
   piHint: "Разделы инструкции и доступные инструменты",
@@ -36,7 +37,8 @@ const RU = {
   unavailable: "Ядро BB без функции thread-instructions: точный текст недоступен.",
 };
 const EN: typeof RU = {
-  title: "System instructions",
+  title: "Startup context",
+  prompt: "First model request", token: "input tokens", meterHint: "Input context, excluding the response", noMeter: "Exact size of the first request is unavailable, not zero.", userText: "Text in BB’s initial message, characters", fromCache: "Cache read", toCache: "Cache write", sample: "Separately: inputTokens from the first turn report. Not a first-request measurement; may exclude cache.", source: "From the first usage entry in the model transcript. The total already includes cache.",
   start: "Instructions from BB",
   pi: "Pi startup context",
   piHint: "Prompt sections and available tools",
@@ -144,6 +146,20 @@ function PiRecord({ threadId, version }: { threadId: string; version: number }) 
   </details>;
 }
 
+function FirstInput({threadId,version}:{threadId:string;version:number}) {
+  const rpc=useRpc<typeof rpcContract>();
+  const [data,setData]=useState<Startup|null>(null), [error,setError]=useState('');
+  useEffect(()=>{let current=true;rpc.call('startup_get',{threadId}).then(v=>{if(current){setData(v);setError('');}},e=>{if(current)setError(String(e));});return ()=>{current=false;};},[rpc,threadId,version]);
+  const u=data?.usage;
+  return <details><RowHeading icon="Layers" title={t.prompt} hint={data?`${data.provider} · ${t.meterHint}`:t.meterHint} value={u?`${u.input.toLocaleString()} ${t.token}`:undefined}/>
+    <div className="space-y-1 border-t border-border px-3 py-2 text-xs text-muted-foreground">
+      <p>{error || (!data?t.loading:u?t.source:t.noMeter)}</p>
+      {u?.read!=null && <p>{t.fromCache}: {u.read.toLocaleString()}</p>}{u?.write!=null && <p>{t.toCache}: {u.write.toLocaleString()}</p>}
+      {data?.reportedInput!=null && <p>{t.sample} {data.reportedInput.toLocaleString()}</p>}
+      {data?.userChars!=null && <p>{t.userText}: {data.userChars.toLocaleString()}</p>}
+    </div></details>;
+}
+
 function ThreadInstructionsSection({ threadId }: ExperimentalThreadInfoProps) {
   const rpc = useRpc<typeof rpcContract>();
   const [result, setResult] = useState<Result | null>(null);
@@ -172,6 +188,7 @@ function ThreadInstructionsSection({ threadId }: ExperimentalThreadInfoProps) {
       {...(count > 0 ? { count } : {})}
     >
       <div className="flex flex-col gap-2">
+        <div className="min-w-0 rounded-md border border-border"><FirstInput threadId={threadId} version={version}/></div>
         {error !== null ? (
           <p className="text-xs text-destructive">{error}</p>
         ) : result === null ? (

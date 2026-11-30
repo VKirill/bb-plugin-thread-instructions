@@ -1,6 +1,6 @@
 {
   "name": "bb-plugin-thread-instructions",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "type": "module",
   "engines": {
     "bb": ">=0.50",
@@ -13,6 +13,7 @@
       "icon": "ScrollText"
     },
     "server": "./server.ts",
+    "host": "./host.ts",
     "app": "./app.tsx"
   },
   "dependencies": {
