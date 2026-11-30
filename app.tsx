@@ -21,6 +21,7 @@ const RU = {
   title: "Стартовый контекст",
   prompt: "Первый запрос к модели", token: "входных токенов", meterHint: "Контекст на входе, без токенов ответа", noMeter: "Точный объём первого запроса недоступен. Это не означает ноль.", userText: "Текст первого сообщения по записи BB, символов", fromCache: "Из кэша", toCache: "Записано в кэш", sample: "Отдельно: поле inputTokens из первого отчёта за ход. Это не замер первого запроса и может не включать кэш.", source: "По первой записи расхода в журнале модели. Кэш уже учтён в общем числе.",
   start: "Инструкция от BB",
+  claude: "Стартовый контекст Claude Code", skillsCount: "Навыков", fromBB: "из них от BB", verifiedCatalog: "Этот текст каталога найден в записи первого запроса Claude.", attachedCatalog: "Каталог из стартовой записи Claude. Совпадение с текстом первого запроса не подтверждено.", noCatalog: "В записи запуска Claude не найден начальный каталог. Это не означает, что навыков не было.",
   pi: "Стартовый контекст Pi",
   piHint: "Разделы инструкции и доступные инструменты",
   scope: "Символы в записи Pi, не токены и не размер сетевого запроса. Дополнение BB уже учтено, если оно есть в записи.",
@@ -40,6 +41,7 @@ const EN: typeof RU = {
   title: "Startup context",
   prompt: "First model request", token: "input tokens", meterHint: "Input context, excluding the response", noMeter: "Exact size of the first request is unavailable, not zero.", userText: "Text in BB’s initial message, characters", fromCache: "Cache read", toCache: "Cache write", sample: "Separately: inputTokens from the first turn report. Not a first-request measurement; may exclude cache.", source: "From the first usage entry in the model transcript. The total already includes cache.",
   start: "Instructions from BB",
+  claude: "Claude Code startup context", skillsCount: "Skills", fromBB: "from BB", verifiedCatalog: "This catalog text appears in Claude’s recorded first request.", attachedCatalog: "Catalog from Claude’s startup record. Inclusion in the first request has not been confirmed.", noCatalog: "No initial catalog was found in the startup record. This does not mean there were no skills.",
   pi: "Pi startup context",
   piHint: "Prompt sections and available tools",
   scope: "Characters in Pi’s record, not tokens or wire size. The BB addendum is already counted when present.",
@@ -151,13 +153,18 @@ function FirstInput({threadId,version}:{threadId:string;version:number}) {
   const [data,setData]=useState<Startup|null>(null), [error,setError]=useState('');
   useEffect(()=>{let current=true;rpc.call('startup_get',{threadId}).then(v=>{if(current){setData(v);setError('');}},e=>{if(current)setError(String(e));});return ()=>{current=false;};},[rpc,threadId,version]);
   const u=data?.usage;
-  return <details><RowHeading icon="Layers" title={t.prompt} hint={data?`${data.provider} · ${t.meterHint}`:t.meterHint} value={u?`${u.input.toLocaleString()} ${t.token}`:undefined}/>
+  const c=data?.catalog;
+  return <><details><RowHeading icon="Layers" title={t.prompt} hint={data?`${data.provider} · ${t.meterHint}`:t.meterHint} value={u?`${u.input.toLocaleString()} ${t.token}`:undefined}/>
     <div className="space-y-1 border-t border-border px-3 py-2 text-xs text-muted-foreground">
       <p>{error || (!data?t.loading:u?t.source:t.noMeter)}</p>
       {u?.read!=null && <p>{t.fromCache}: {u.read.toLocaleString()}</p>}{u?.write!=null && <p>{t.toCache}: {u.write.toLocaleString()}</p>}
       {data?.reportedInput!=null && <p>{t.sample} {data.reportedInput.toLocaleString()}</p>}
       {data?.userChars!=null && <p>{t.userText}: {data.userChars.toLocaleString()}</p>}
-    </div></details>;
+    </div></details>
+    {data?.provider==='claude-code' && <details className="border-t border-border"><RowHeading icon="Layers" title={t.claude} hint={t.sectionNames.skills} value={c?`${c.text.length.toLocaleString()} ${t.chars}`:undefined}/>
+      {c?<div className="border-t border-border p-3 text-xs"><p className="mb-2 font-medium">{t.skillsCount}: {c.count} · {t.fromBB}: {c.bbCount}</p>
+        <pre className={code}>{c.text}</pre><p className="mt-2 text-muted-foreground">{c.inRequest?t.verifiedCatalog:t.attachedCatalog}</p></div>:<p className="px-3 pb-3 text-xs text-muted-foreground">{t.noCatalog}</p>}
+    </details>}</>;
 }
 
 function ThreadInstructionsSection({ threadId }: ExperimentalThreadInfoProps) {

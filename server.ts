@@ -5,9 +5,10 @@ import { defineRpcContract, type BbPluginApi } from "@get-bb/plugin-sdk";
 import { z } from "zod";
 import { firstPiStart, piStartSchema } from "./lib/pi-start";
 
+import { catalogSchema } from './lib/claude-catalog';
 import { nativeProvider, hostContract, meter } from './lib/start-meter';
 
-const startup = z.object({ provider: z.string(), usage: meter.nullable(), userChars: z.number().nullable(), reportedInput: z.number().nullable() });
+const startup = z.object({ provider: z.string(), usage: meter.nullable(), catalog: catalogSchema.nullable(), userChars: z.number().nullable(), reportedInput: z.number().nullable() });
 export type Startup = z.infer<typeof startup>;
 const threadInput = z.object({ threadId: z.string().min(1).max(200) });
 
@@ -57,14 +58,15 @@ export default async function plugin(bb: BbPluginApi) {
       const first = await bb.sdk.threads.events.list({threadId,order:'asc',limit:'1',types:['client/turn/requested']});
       const req = z.object({target:z.object({kind:z.literal('thread-start')}),input:z.array(z.unknown())}).safeParse(first[0]?.data);
       const texts = req.success ? req.data.input.flatMap(b=>{const v=z.object({type:z.literal('text'),text:z.string()}).safeParse(b);return v.success?[v.data.text]:[];}) : [];
-      const result: Startup = {provider,usage:null,userChars:texts.length?texts.reduce((n,s)=>n+s.length,0):null,reportedInput:null};
+      const result: Startup = {provider,usage:null,catalog:null,userChars:texts.length?texts.reduce((n,s)=>n+s.length,0):null,reportedInput:null};
       const native = nativeProvider.safeParse(provider);
       if(native.success && thread.environmentId && req.success) {
         const [identity] = await bb.sdk.threads.events.list({threadId,order:'asc',limit:'1',types:['thread/identity']});
         const session = z.object({providerThreadId:hostContract.first_input.input.shape.session}).safeParse(identity?.data);
         if(session.success && first[0]) {
           const env = await bb.sdk.environments.get({environmentId:thread.environmentId});
-          result.usage = await bb.hosts.experimental_client({contract:hostContract}).call('first_input',{provider:native.data,session:session.data.providerThreadId,startedAt:first[0].createdAt},{hostId:env.hostId}).catch(()=>null);
+          const sample = await bb.hosts.experimental_client({contract:hostContract}).call('first_input',{provider:native.data,session:session.data.providerThreadId,startedAt:first[0].createdAt},{hostId:env.hostId}).catch(()=>null);
+          if(sample){result.usage=sample.usage;result.catalog=sample.catalog;}
         }
       }
       if(!result.usage && req.success) {

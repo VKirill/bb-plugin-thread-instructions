@@ -4,6 +4,7 @@ import { readdir } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
+import { claudeCatalog } from './lib/claude-catalog';
 import { firstSample, hostContract } from './lib/start-meter';
 
 // Read only a bounded prefix on the session machine. Never return raw transcript rows or file paths.
@@ -33,7 +34,15 @@ export default experimental_defineHostEntry({ contract:hostContract, handlers:{
       const stream=createReadStream(file,{end:8*1024*1024-1,signal:ctx.signal});
       try {
         const lines=createInterface({input:stream,crlfDelay:Infinity});
-        for await(const line of lines){if(!line.trim())continue;const v=firstSample(provider,session,JSON.parse(line));if(v!==undefined)return v;}
+        const catalog=provider==='claude-code'?claudeCatalog(session):null;
+        for await(const line of lines){
+          if(!line.trim())continue;
+          const record:unknown=JSON.parse(line);
+          catalog?.accept(record);
+          const usage=firstSample(provider,session,record);
+          if(usage!==undefined)return {usage,catalog:catalog?.value??null};
+        }
+        if(catalog?.value)return {usage:null,catalog:catalog.value};
       } finally {stream.destroy();}
     } catch { /* Missing, unreadable, truncated or unsupported session file. */ }
     return null;
