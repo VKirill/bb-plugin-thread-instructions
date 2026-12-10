@@ -1,6 +1,6 @@
 {
   "name": "bb-plugin-thread-instructions",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "type": "module",
   "description": "Unified startup context inspector for BB threads across all CLI agents: request #1 tokens, BB payload, CLI rules/tools, and turn-1 extras.",
   "keywords": [

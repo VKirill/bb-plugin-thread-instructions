@@ -100,8 +100,9 @@ export function normalizeStartupContext(
   }
 
   const cliSkills = args.hostSample?.cliSkills ?? args.piStart?.cliSkills ?? null;
+  const hostHasCliBlocks = (args.hostSample?.cliBlocks.length ?? 0) > 0;
   const cliBlocks: ContextBlock[] = [
-    ...(args.piStart?.cliBlocks ?? []),
+    ...(hostHasCliBlocks ? [] : (args.piStart?.cliBlocks ?? [])),
     ...(args.hostSample?.cliBlocks ?? []),
   ];
   if (cliSkills && (cliSkills.text.length > 0 || cliSkills.count > 0)) {
@@ -155,7 +156,7 @@ export function normalizeStartupContext(
     vkFeatureAvailable: args.vkFeatureAvailable,
     meter: {
       usage: args.hostSample?.usage ?? null,
-      reportedTurnInput: args.reportedTurnInput,
+      reportedTurnInput: args.hostSample?.usage ? null : args.reportedTurnInput,
     },
     bb: {
       hasInstructionsSnapshot: matchingStart !== null,

@@ -133,6 +133,13 @@ async function findCodexSessionFile(
       );
       if (match) return join(dayDir, match);
     }
+
+    const archivedDir = join(codexRoot, "archived_sessions");
+    const archivedFiles = await readdir(archivedDir).catch(() => [] as string[]);
+    const archivedMatch = archivedFiles.find(
+      (name) => name.startsWith("rollout-") && name.endsWith(`-${session}.jsonl`),
+    );
+    if (archivedMatch) return join(archivedDir, archivedMatch);
   }
   return null;
 }
@@ -400,18 +407,7 @@ export async function readHostStartupSample(
         scanner.accept(rec);
         return scanner.done;
       });
-      return scanner.usage
-        ? {
-            usage: scanner.usage,
-            bbInstructionsText: null,
-            bbSkills: null,
-            cliSkills: null,
-            cliBlocks: [],
-            tools: null,
-            turnWrappers: [],
-            resolvedModel: null,
-          }
-        : null;
+      return scanner.buildSample();
     }
 
     if (params.reader === "claude") {

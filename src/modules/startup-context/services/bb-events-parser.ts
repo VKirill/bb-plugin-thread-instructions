@@ -276,7 +276,8 @@ export function parseStartupCommands(rows: readonly RawBbEventRow[]): CommandEnt
   return null;
 }
 
-const PI_BUILTIN_TOOLS = new Set([
+export const PI_BUILTIN_TOOLS = new Set([
+  "codemode",
   "read",
   "write",
   "edit",

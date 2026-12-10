@@ -302,9 +302,30 @@ test("Pi, OpenCode, ZCode, and Gemini App parsers respect cache semantics and pr
   const pi = createPiTranscriptScanner();
   pi.accept({
     type: "message",
+    message: {
+      role: "system",
+      sections: {
+        preamble: "You are Pi",
+        project_context: "# Repo AGENTS",
+        addendum: 'The following instructions come from the BB plugin "bb-guide":\n\nGuide',
+      },
+      toolsAdded: [{ name: "codemode" }, { name: "update_environment_directory" }],
+    },
+  });
+  pi.accept({
+    type: "message",
     message: { role: "assistant", usage: { input: 100, cacheRead: 900, cacheWrite: 50 } },
   });
-  assert.deepEqual(pi.usage, { input: 1050, read: 900, write: 50 });
+  const piSample = pi.buildSample();
+  assert.deepEqual(piSample?.usage, { input: 1050, read: 900, write: 50 });
+  assert.equal(piSample?.cliBlocks.length, 2);
+  assert.deepEqual(
+    piSample?.tools?.map((t) => [t.name, t.source]),
+    [
+      ["codemode", "cli"],
+      ["update_environment_directory", "bb"],
+    ],
+  );
 
   const oc = parseOpenCodeSessionData({
     sessionModelJson: '{"id":"glm-5","providerID":"zai"}',

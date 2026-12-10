@@ -188,7 +188,43 @@ test("host-session-repo reads pooled Antigravity, pooled Claude, Devin SQLite, O
   assert.equal(zcSample?.usage?.input, 21790);
   assert.ok(zcSample?.bbInstructionsText?.includes("env-catalog"));
 
-  // 6. Reject path traversal in session ID
+  // 6. Codex archived_sessions fallback
+  const archivedCodexSession = "01a25dae-21a9-7a80-a749-3ba468ae06a4";
+  const archivedCodexDir = join(tempHome, ".codex", "archived_sessions");
+  await mkdir(archivedCodexDir, { recursive: true });
+  await writeFile(
+    join(archivedCodexDir, `rollout-2026-12-10T03-00-22-${archivedCodexSession}.jsonl`),
+    [
+      JSON.stringify({ type: "session_meta", payload: { id: archivedCodexSession, dynamic_tools: [] } }),
+      JSON.stringify({
+        type: "response_item",
+        payload: {
+          role: "developer",
+          type: "message",
+          content: [{ type: "input_text", text: "You are Codex." }],
+        },
+      }),
+      JSON.stringify({
+        type: "event_msg",
+        payload: {
+          type: "token_count",
+          info: {
+            last_token_usage: { input_tokens: 19400, output_tokens: 55 },
+            total_token_usage: { input_tokens: 19400, output_tokens: 55 },
+          },
+        },
+      }),
+    ].join("\n"),
+    "utf8",
+  );
+  const codexArchivedSample = await readHostStartupSample(
+    { reader: "codex", session: archivedCodexSession, startedAt: Date.now() },
+    { homeDir: tempHome, pluginDataDir, env: {} },
+  );
+  assert.equal(codexArchivedSample?.usage?.input, 19400);
+  assert.equal(codexArchivedSample?.cliBlocks.length, 1);
+
+  // 7. Reject path traversal in session ID
   await assert.rejects(() =>
     readHostStartupSample(
       { reader: "pi", session: "../escape", startedAt: Date.now() },
