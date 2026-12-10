@@ -1,20 +1,36 @@
 {
   "name": "bb-plugin-thread-instructions",
-  "version": "0.1.7",
+  "version": "0.2.0",
   "type": "module",
+  "description": "Unified startup context inspector for BB threads across all CLI agents: request #1 tokens, BB payload, CLI rules/tools, and turn-1 extras.",
+  "keywords": [
+    "bb",
+    "bb-plugin",
+    "debug",
+    "context",
+    "instructions",
+    "system-prompt",
+    "tokens"
+  ],
+  "license": "MIT",
   "engines": {
     "bb": ">=0.50",
     "bbPluginSdk": ">=0.6.157"
   },
   "bb": {
     "name": "Thread Instructions",
-    "description": "Shows the exact system instructions BB injected into a thread, in a collapsible section of the thread Info tab.",
+    "description": "Unified startup context breakdown on the thread Info tab across every CLI provider: first model request tokens, what BB injected, what the CLI agent loaded itself, and turn-1 extras beyond user text.",
     "branding": {
       "icon": "ScrollText"
     },
     "server": "./server.ts",
     "host": "./host.ts",
     "app": "./app.tsx"
+  },
+  "scripts": {
+    "build": "bb plugin build",
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test tests/*.test.ts"
   },
   "dependencies": {
     "@radix-ui/react-slot": "^1.5.0",
@@ -33,27 +49,26 @@
     "@radix-ui/react-popover": "^1.3.1",
     "@radix-ui/react-select": "^2.4.1",
     "@radix-ui/react-tooltip": "^1.4.1",
-    "@types/better-sqlite3": "^7.6.12",
     "@types/node": "^22.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
-    "better-sqlite3": "^12.0.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cron-parser": "^5.5.0",
     "hono": "^4.11.9",
     "sonner": "^1.7.4",
     "tailwind-merge": "^3.7.0",
+    "tsx": "^4.21.0",
     "typescript": "^5.7.0",
     "vaul": "^1.1.2"
   },
-  "description": "Show the exact system instructions BB injected into a thread, for debugging.",
-  "keywords": [
-    "bb",
-    "bb-plugin",
-    "debug",
-    "instructions",
-    "system-prompt"
-  ],
-  "license": "MIT"
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/VKirill/bb-plugin-thread-instructions.git"
+  },
+  "author": "Kirill Vechkasov",
+  "homepage": "https://github.com/VKirill/bb-plugin-thread-instructions#readme",
+  "bugs": {
+    "url": "https://github.com/VKirill/bb-plugin-thread-instructions/issues"
+  }
 }

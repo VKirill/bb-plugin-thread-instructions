@@ -1,30 +1,46 @@
-# Thread Instructions (BB plugin)
+# Thread Instructions — Unified Startup Context (`bb-plugin-thread-instructions`)
 
-Collapsible section on the thread Info tab that shows the exact system instructions BB injected into the thread: plugin tool instructions, plugin and dynamic plugin instructions, `<dataDir>/AGENTS.md` and the workspace `.bb/AGENTS.md`. Use it to debug what an agent actually received.
+Collapsible **Startup context** section on the BB thread Info tab that inspects and normalizes everything entering an agent session at thread start across every CLI and provider registered in BB.
 
-- **At session start** — the text sent with the latest `thread.start`.
-- **After resume (text changed)** — shown only when a later turn carried a different text (a resumed session gets the turn's text).
+## Four Unified Layers (Zero Duplication)
 
-On Pi threads with a BB start snapshot, expand **Pi startup context** to inspect the first system message recorded in BB's event log. Sections are ordered by size; each row shows its character count and share of the total and expands to the original text; tool declarations are listed separately with their full schemas. The total sums recorded text only (UTF-16 code units), not JSON overhead, tokens, user messages, or a provider's final wire payload. The BB instructions may already appear inside `addendum`. Missing or unsupported start records are not reconstructed. No extra recording or model call is necessary.
+Every thread renders one single card with four consistent rows regardless of provider:
 
-On **every provider**, Info → **Startup context** → **First model request** checks for first-input usage independently of BB instruction recording. For Claude Code, Pi and Codex it reads a bounded prefix of the native session transcript on the thread’s machine and returns usage counters, not the transcript. On Claude Code, **Claude Code startup context → Skill catalog** also shows the exact initial `skill_listing` text, character count and number of names in the `bb-global-skills:` namespace. It distinguishes the recorded listing from one verified against a system blob referenced by the first request. A missing listing is unknown, not an empty catalog. Input includes cached tokens once and excludes output. The first BB user message length is separate (text only, not attachments or the full prompt). Other providers or missing transcripts show unknown, with the first available turn report only if separately identified; a turn can contain several model calls. Historical, moved, forked or custom-storage sessions may have no reliable sample. No extra model request is sent.
+1. **First model request** — exact input token usage of model call #1 (including cache read/write once and excluding output tokens), read from the session machine's local CLI store without sending any extra model calls:
+   - **Claude Code & Claude Pool** (`.claude/projects`, `.claude-pool/accounts/*/projects`): `input_tokens + cache_read_input_tokens + cache_creation_input_tokens`.
+   - **Codex** (`.codex/sessions/YYYY/MM/DD/rollout-*.jsonl`): first `token_count` (`last_token_usage === total_token_usage`).
+   - **Pi** (`provider-pi/bridge-data/sessions/*.jsonl`): `input + cacheRead + cacheWrite`.
+   - **Antigravity Pool, Antigravity ACP & `agy`** (`.agy-pool/accounts/*/home/.gemini/antigravity-cli/brain/<id>` and `.gemini/antigravity-cli/brain/<id>`): first `MODEL` step `input_tokens + cache_read_tokens`.
+   - **Devin & Devin Pool** (`.devin-pool/sessions/cli/sessions.db`, `.local/share/devin/cli/sessions.db`): `num_tokens_preceding` on the first assistant node.
+   - **OpenCode v2** (`.local/share/opencode/opencode.db`): `tokens.input + tokens.cache.read + tokens.cache.write` on the first assistant message.
+   - **ZCode ACP** (`.zcode-bridge/native-acp/<id>/db.sqlite`): normalized `input_tokens` (with cache breakdown) from the first `model_usage` row.
+   - Providers without a local token counter fall back honestly to BB's turn-1 `inputTokens` report (clearly marked as a turn report) or unavailable (never displayed as zero).
 
-All providers share one startup breakdown: sections sorted by character count, bars relative to the **displayed sections**, and tool declarations separately. Codex uses only the initial developer text blocks in its matching local rollout and additional tool declarations from the header. A separately tagged skills block is shown as the catalog; private conversation messages and later turns are excluded. If native sections are not recorded (including the BB-only fallback for OpenCode, Antigravity, Devin and Muse), the card labels its source and shows the available BB snapshot and/or text length of the initial message. Missing tools are unknown, not zero. Startup commands, when announced, are separate from tools and excluded from the text size. BB and native instructions are never summed across these sources.
+2. **Loaded by BB** — everything BB itself pushed into the provider at thread start, itemized and sorted by character size without double-counting:
+   - **BB system instruction blocks**: core workspace folders, core `update_environment_directory` instruction, static plugin instructions (`bb-guide`, `custom-instructions`, `env-catalog`, …), dynamic plugin instructions (`hindsight-memory`, `image-studio`, `workflows`, …), plugin tool instructions, global `<dataDir>/AGENTS.md`, and project `.bb/AGENTS.md`.
+   - **BB skill catalog**: staged BB skills extracted from ACP `<system_instructions>` (`Available bb skills:`), Claude `bb-global-skills:*`, Codex `<skills_instructions>`, Pi `skills`, or Gemini App `skillsMap`.
+   - **BB bridge tools (`bb-bridge`)**: dynamic tools injected by BB (`dynamic_tools` in Codex, `mcp__bb-bridge__*` in Claude, `bb-bridge` tools in Devin, dynamic tools in Pi).
+   - **BB session environment (`env`)**: environment variables from `provider.env-resolved` (`BB_*`, `BB machine-git`, `plugin:*`) with sensitive values masked.
+   - **After resume (changed)**: shown when a resumed session received an updated BB instruction snapshot.
 
-Each BB snapshot shows provider, model, time and length, and has a Copy button. Interface in Russian or English by the browser language.
+3. **Loaded by CLI / agent** — everything the CLI agent picked up on its own outside BB:
+   - Built-in CLI system prompts (Pi `preamble`/`rules`/`docs`, Codex developer blocks, Claude `prompt_snapshot`, Devin system prefix).
+   - Disk rules read directly by the CLI (`~/AGENTS.md`, `~/.claude/CLAUDE.md`, repo `AGENTS.md` / `CLAUDE.md` in Claude `instructions`, Codex pre-turn `AGENTS.md`, Pi `project_context`, Devin `<rules>`).
+   - CLI's own local skills, MCP server registries, memory hooks (`<hindsight_*>`), subagent profiles, runtime metadata (`<ADDITIONAL_METADATA>`, `<USER_SETTINGS_CHANGE>`), CLI-owned tools, and startup slash commands (`bb/provider-commands`).
 
-## Requirements
+4. **First turn: beyond user text** — separates the user's own typed character count from hidden `visibility: "agent-only"` injections (`skills-suggest`, `ARC`, inter-thread headers), `@-mentions`, file/image attachments, and turn-1 transport wrappers (`<system_instructions>`, `Bb Gemini Commander` preamble).
 
-BB core with the VK feature `thread-instructions` (branch `vk/experimental` of [VKirill/bb](https://github.com/VKirill/bb/tree/vk/experimental), see `VK_PATCHES.md` → *Thread instructions*). It records the text in the reserved thread metadata row `__vk.thread-instructions` and exposes `bb.sdk.threads.experimental_vkThreadInstructions(threadId)`. The plugin feature-tests it (`vk-requires.json`: optional). Without it the section says the text is unavailable. Threads started before the feature have no record. The owner can turn recording off in Settings → «Функции VK».
+## Privacy & Safety Boundaries
 
-## Run
+- `host.ts` reads only bounded prefixes (max 8 MiB) and read-only SQLite connections (`node:sqlite` `{ readOnly: true }`, zero native C++ addons).
+- User conversation messages and raw host home directory paths are never returned by `host.ts`.
+- BB core `experimental_vkThreadInstructions` (`vk-requires.json`: optional) provides the canonical server-side BB snapshot; when absent or disabled, the plugin degrades cleanly using BB startup events and host session records.
+
+## Build & Verify
 
 ```sh
-npm install
+npm ci
+npm run typecheck
+npm test
 bb plugin build
-bb plugin install .
 ```
-
-Files: `server.ts` (RPC `instructions_get`), `app.tsx` (Info section).
-
-Tags: `bb`, `bb-plugin`.

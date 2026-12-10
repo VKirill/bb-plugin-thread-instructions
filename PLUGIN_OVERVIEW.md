@@ -1,12 +1,6 @@
-See what BB actually told the agent of a thread.
+# Plugin Overview — Thread Instructions (`0.2.0`)
 
-## What you get
+Unified **Startup context** inspector in the BB thread Info tab across all CLI providers (`claude-code` / `claude-pool`, `codex`, `pi`, `antigravity-pool` / `acp-antigravity` / `agy`, `devin` / `devin-pool`, `opencode2`, `acp-zcode-cli`, `gemini-app`, `acp-cursor`, `muse`, and generic ACP/CLI agents).
 
-- A collapsible **System instructions** section on every thread's Info tab.
-- The exact text BB core sent when the agent session started, and the newer text if a resumed session received a changed one.
-- Provider, model, time and length for each BB text, with a Copy button.
-- On Pi threads: the recorded initial system sections with lengths and separate tool definitions, loaded when expanded. This is not a network payload capture.
-
-## How it works
-
-BB core assembles a thread's instructions from plugin instructions, `<dataDir>/AGENTS.md` and the workspace `.bb/AGENTS.md`. A core with the VK `thread-instructions` feature records the text it sends; the plugin reads it with `bb.sdk.threads.experimental_vkThreadInstructions`. On a core without the feature the section says the text is unavailable. Nothing leaves the BB server.
+- **Entry points**: `server.ts` (`context_get`, `instructions_get`), `host.ts` (`first_input` via bounded stream & read-only `node:sqlite`), `app.tsx` (`experimental_threadInfoSection`).
+- **Four non-overlapping rows**: First model request (tokens & cache), Loaded by BB (parsed BB instruction blocks, BB skill catalog, BB bridge tools, BB env, resume changes), Loaded by CLI agent (CLI prompts, disk `AGENTS.md`/`CLAUDE.md`, CLI skills, CLI tools/MCPs, startup commands), and First turn beyond user text (`agent-only` injections, attachments, `@mentions`, transport wrappers).
